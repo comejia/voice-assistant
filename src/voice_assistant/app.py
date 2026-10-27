@@ -4,13 +4,14 @@ import os
 import pyaudio
 from dotenv import load_dotenv
 
-from voice_assistant.agent import Agent, AgentConfig, SimpleAgent
+from voice_assistant.agent import Agent, AgentConfig, SimpleAgent, ToolCallingAgent
 from voice_assistant.llm import LLMConfig, LLMProvider, OpenAIProvider
 from voice_assistant.speech_to_text import (
     FasterWhisperSTT,
     SpeechToText,
     SpeechToTextConfig,
 )
+from voice_assistant.tools import local_tools
 from voice_assistant.tts import PiperTTS, TextToSpeech, TextToSpeechConfig
 from voice_assistant.voice import AudioConfig, PyAudioMicrophone
 from voice_assistant.wake_word import (
@@ -101,7 +102,9 @@ def _build_llm() -> LLMProvider:
 def _build_agent(llm: LLMProvider) -> Agent:
     """Instancia el agente conversacional sobre un proveedor LLM.
 
-    La configuración se toma de las variables de entorno AGENT_*.
+    La configuración se toma de las variables de entorno AGENT_*. ``AGENT_ENGINE``
+    elige la estrategia: "simple" (una sola llamada al modelo, default) o "tool_calling"
+    (ejecuta herramientas locales cuando el modelo las pide).
     """
     system_prompt = os.getenv("AGENT_SYSTEM_PROMPT")
     keep_history = os.getenv("AGENT_KEEP_HISTORY", "true").lower() == "true"
@@ -111,7 +114,13 @@ def _build_agent(llm: LLMProvider) -> Agent:
         if system_prompt is None
         else AgentConfig(system_prompt=system_prompt, keep_history=keep_history)
     )
-    logger.debug("Agente: keep_history=%s", config.keep_history)
+
+    engine = os.getenv("AGENT_ENGINE", "simple").lower()
+    if engine == "tool_calling":
+        logger.debug("Agente: tool_calling, keep_history=%s", config.keep_history)
+        return ToolCallingAgent(llm=llm, tools=local_tools(), config=config)
+
+    logger.debug("Agente: simple, keep_history=%s", config.keep_history)
     return SimpleAgent(llm=llm, config=config)
 
 

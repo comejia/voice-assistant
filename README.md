@@ -1,10 +1,11 @@
 # 🎙️ Voice Assistant
 
 Asistente de voz en Python que se activa con una palabra o frase personalizada
-(por ejemplo, *"Hola Deby"*) y resuelve pedidos del usuario mediante un
-**LLM / Agente**. El objetivo es dotarlo de herramientas y servidores **MCP**
-(correo, clima, etc.); esa etapa está planificada (ver
-[Cómo funciona](#-cómo-funciona)).
+(por ejemplo, *"Hola Deby"*), entiende lo que le pedís y responde hablando.
+Escucha de forma continua, transcribe el comando, lo resuelve con un **LLM /
+Agente** capaz de ejecutar herramientas, y sintetiza la respuesta en voz. Todo
+el stack de inferencia (wake word, speech-to-text y text-to-speech) corre local
+y en CPU.
 
 ## 🧩 Cómo funciona
 
@@ -22,12 +23,14 @@ flowchart TB
 1. 🎤 **Micrófono** — captura audio en continuo a 16 kHz, mono (formato que
    requieren el wake word y el speech-to-text).
 2. 🔑 **Wake word** — el asistente escucha de forma continua y se activa al
-   detectar la palabra clave (*"Deby"*).
+   detectar la palabra clave (de fábrica, *"alexa"*; configurable, o entrenable
+   como *"Hola Deby"*).
 3. ⏺️ **Captura de voz** — una vez activado, graba el comando del usuario.
 4. 📝 **Speech-to-Text** — transcribe el audio a texto.
 5. 🤖 **LLM / Agente** — interpreta el pedido y genera la respuesta.
-6. 🔧 **Herramientas / MCP** *(pendiente)* — ejecutarán acciones (correo,
-   clima, etc.). El agente actual solo conversa; todavía no invoca herramientas.
+6. 🔧 **Herramientas / MCP** — en modo `tool_calling`, el agente puede ejecutar
+   herramientas locales cuando el modelo las necesita. La integración de
+   servidores MCP (correo, clima, etc.) está *pendiente*.
 7. 🔊 **Text-to-Speech** — convierte la respuesta en voz.
 
 ## 📋 Requisitos
@@ -38,8 +41,17 @@ flowchart TB
 
 ## 📦 Instalación
 
+Instalá las dependencias:
+
 ```bash
 uv sync
+```
+
+Descargá la voz por defecto del text-to-speech (necesaria para el primer
+arranque):
+
+```bash
+uv run python -m piper.download_voices es_AR-daniela-high --data-dir models/piper
 ```
 
 ## ▶️ Uso
@@ -105,8 +117,9 @@ El asistente soporta dos motores de wake word, seleccionables con
 
 El asistente transcribe el comando con
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (Whisper sobre
-CTranslate2), 100% local. El modelo se descarga automáticamente a
-`STT_DOWNLOAD_ROOT` la primera vez y se cachea para los siguientes arranques.
+CTranslate2), 100% local. A diferencia de la voz del TTS, el modelo se descarga
+automáticamente a `STT_DOWNLOAD_ROOT` la primera vez y se cachea para los
+siguientes arranques.
 
 | Variable              | Descripción                                                     | Valor por defecto |
 |-----------------------|-----------------------------------------------------------------|-------------------|
@@ -134,20 +147,22 @@ mismo código sirve tanto para OpenAI (cloud) como para un modelo local vía
 | `LLM_TEMPERATURE`    | Aleatoriedad del muestreo (`0.0`–`2.0`). Más bajo = más determinista | `0.7`             |
 | `AGENT_SYSTEM_PROMPT`| Instrucción de sistema (personalidad/estilo). Vacío = default        | *(vacío)*         |
 | `AGENT_KEEP_HISTORY` | `true` recuerda la conversación previa; `false` = comandos sueltos   | `true`            |
+| `AGENT_ENGINE`       | Estrategia del agente: `simple` (solo conversa) o `tool_calling` (ejecuta herramientas) | `simple` |
 
 > 💡 Para usar un modelo local con Ollama (100% offline): `LLM_BASE_URL=http://localhost:11434/v1`,
 > `LLM_API_KEY=ollama` y `LLM_MODEL` al nombre del modelo que tengas descargado.
 
 ### 🔧 Herramientas / MCP
 
-*Pendiente.* El agente todavía no ejecuta herramientas ni se conecta a
-servidores MCP, por lo que no hay variables de entorno para esta etapa aún.
+Con `AGENT_ENGINE=tool_calling`, el agente puede ejecutar herramientas locales
+cuando el modelo las pide. La conexión a servidores **MCP** está *pendiente*.
 
 ### 🔊 Text-to-Speech
 
 La respuesta del agente se convierte en voz con
 [Piper](https://github.com/OHF-Voice/piper1-gpl) (motor neuronal ONNX), 100%
-local y en CPU. La voz se descarga una vez y se cachea en `models/piper`:
+local y en CPU. La voz debe descargarse antes del primer arranque (ver
+[Instalación](#-instalación)) y queda cacheada en `models/piper`:
 
 ```bash
 uv run python -m piper.download_voices es_AR-daniela-high --data-dir models/piper

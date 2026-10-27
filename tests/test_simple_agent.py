@@ -14,7 +14,7 @@ class FakeLLM(LLMProvider):
         self.reply = reply
         self.last_messages: list[Message] = []
 
-    def chat(self, messages: Sequence[Message]) -> LLMResponse:
+    def chat(self, messages: Sequence[Message], tools: Sequence[object] = ()) -> LLMResponse:
         self.last_messages = list(messages)
         return LLMResponse(content=self.reply)
 

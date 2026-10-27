@@ -1,12 +1,17 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from .tool import ToolCall
 
 
 @dataclass(frozen=True)
 class LLMResponse:
-    """Respuesta de un ``LLMProvider`` a una petición de chat.
+    """Respuesta de un ``LLMProvider`` a una petición de chat, independiente del proveedor.
 
-    Independiente del proveedor. Hoy solo transporta el texto generado; se ampliará
-    con los pedidos de herramienta (``tool_calls``) cuando se sumen.
+    Attributes:
+        content: Texto generado. Vacío cuando el modelo solo pide herramientas.
+        tool_calls: Herramientas que el modelo pide ejecutar antes de responder. Vacío
+            si respondió directamente con texto.
     """
 
     content: str = ""
+    tool_calls: tuple[ToolCall, ...] = field(default_factory=tuple)

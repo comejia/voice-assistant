@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
+
+from .tool import ToolCall
 
 
 class Role(str, Enum):
@@ -21,7 +23,20 @@ class Message:
 
     El agente los agrupa en una lista y cada ``LLMProvider`` la traduce al formato
     de su SDK.
+
+    Attributes:
+        role: Quién emite el mensaje.
+        content: Texto del mensaje. Vacío en un mensaje ``assistant`` que solo pide
+            herramientas.
+        tool_calls: Herramientas que el ``assistant`` pidió ejecutar. Se reinyecta tal
+            cual para que el modelo recuerde su propio pedido.
+        tool_call_id: En un mensaje ``tool``, correlaciona el resultado con el
+            ``ToolCall`` que lo originó.
+        name: En un mensaje ``tool``, nombre de la herramienta que produjo el resultado.
     """
 
     role: Role
     content: str = ""
+    tool_calls: tuple[ToolCall, ...] = field(default_factory=tuple)
+    tool_call_id: str | None = None
+    name: str | None = None

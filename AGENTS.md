@@ -9,7 +9,7 @@ del código. Escribí código, comentarios y documentación en **español**.
 Asistente de voz local en Python. Pipeline secuencial:
 
 ```
-Micrófono → Wake word → Captura → Speech-to-Text → LLM/Agente → (Herramientas/MCP: pendiente) → Text-to-Speech
+Micrófono → Wake word → Captura → Speech-to-Text → LLM/Agente → Herramientas (MCP: pendiente) → Text-to-Speech
 ```
 
 El punto de entrada es `voice_assistant.app:main`; `run()` arma cada etapa con un
@@ -71,8 +71,8 @@ src/voice_assistant/
     └── piper_tts.py              # implementación
 ```
 
-Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tts/`, `voice/`
-(micrófono). Audio en todo el pipeline: PCM int16 mono (el micrófono captura a 16 kHz).
+Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tools/`, `tts/`,
+`voice/` (micrófono). Audio en todo el pipeline: PCM int16 mono (el micrófono captura a 16 kHz).
 
 ## Estilo de código
 
@@ -80,7 +80,24 @@ Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tts/`, `voice/`
   código a mano: ruff junta o parte las líneas según corresponda.
 - **Docstrings y comentarios SÍ son manuales**: ruff no reflowea prosa. Ajustá a ~100
   columnas a mano, estilo Google (`Args:`, `Attributes:`), con referencias a código en
-  reST (`` ``valor`` ``). Mirá `llm/llm_config.py` como referencia.
+  reST (`` ``valor`` ``). Resumen en 3ª persona (`Devuelve...`, no `Devolver...`); las
+  entradas de `Args:`/`Returns:`/`Attributes:` son frases nominales concisas, sin
+  artículo inicial (`tool: Herramienta a describir.`, no `La herramienta...`):
+
+  ```python
+  def _to_tool_call(self, call: Any) -> ToolCall:
+      """Traduce un tool call del SDK a un ``ToolCall`` propio.
+
+      El SDK entrega los argumentos como una cadena JSON; acá se parsean a ``dict``.
+
+      Args:
+          call: Tool call tal como lo devuelve el SDK de OpenAI.
+
+      Returns:
+          ``ToolCall`` con los argumentos ya parseados.
+      """
+  ```
+  Para `Attributes:` en dataclasses, mirá `llm/llm_config.py`.
 - Comentá el *porqué* no obvio, no lo que el código ya dice.
 - Atributos internos de clase con guion bajo (`self._voice`); la config suele quedar
   pública (`self.config`) siguiendo a los motores existentes.
@@ -93,7 +110,9 @@ Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tts/`, `voice/`
   lógica propia. Referencia: `tests/test_piper_tts.py`.
 - Las pruebas que requieren hardware/audio real van marcadas con `@pytest.mark.integration`
   y quedan excluidas por defecto (`addopts = -m 'not integration'`).
-- Agregá o actualizá tests para la lógica no trivial que toques.
+- Agregá o actualizá tests para la lógica no trivial que toques. No testees
+  constructores que solo asignan atributos, ni wrappers de una línea sobre la stdlib: el
+  test solo repetiría el código.
 
 ## Gotchas
 
