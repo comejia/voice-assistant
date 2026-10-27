@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.7.0 (2026-10-27)
+
+### Features
+
+- **agent**: Agregar ejecución de herramientas (tool calling)
+  ([`4a32519`](https://github.com/comejia/voice-assistant/commit/4a32519e3480ed4b292abe955efdd91427ea052c))
+
+
 ## v0.6.0 (2026-10-23)
 
 ### Chores
