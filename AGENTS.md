@@ -9,11 +9,16 @@ del código. Escribí código, comentarios y documentación en **español**.
 Asistente de voz local en Python. Pipeline secuencial:
 
 ```
-Micrófono → Wake word → Captura → Speech-to-Text → LLM/Agente → Herramientas (MCP: pendiente) → Text-to-Speech
+Micrófono → Wake word → Captura → Speech-to-Text → LLM/Agente → Herramientas (locales + MCP) → Text-to-Speech
 ```
 
 El punto de entrada es `voice_assistant.app:main`; `run()` arma cada etapa con un
 builder `_build_*()` que lee variables de entorno y las ensambla en el loop principal.
+
+**El loop principal es async** (`run()` llama `asyncio.run(_run())`): el agente y las
+herramientas son corrutinas, porque las tools de MCP hacen E/S sobre una conexión viva.
+Los motores pesados (micrófono, STT, TTS, LLM, wake word) siguen siendo **síncronos**; el
+loop async los invoca sin `await`. El único `asyncio.run` vive en `run()`.
 
 ## Entorno y comandos
 
@@ -39,7 +44,8 @@ corre `pre-commit` (ruff + pyright + `uv-export` de `requirements.txt`).
 - **Python 3.11 exclusivamente** (`>=3.11,<3.12`). `openwakeword` no soporta 3.12+. No
   subas el pin.
 - **`numpy<2`**: restricción de `openwakeword`. Antes de agregar una dependencia,
-  verificá que no exija `numpy>=2` (ya descartó a `kokoro-onnx` por esto).
+  verificá que no exija `numpy>=2` (ya descartó a `kokoro-onnx` por esto; `mcp==2.3.0`
+  sí convive, deja `numpy` en 1.26.4).
 - **PyTorch solo CPU**: `torch` está forzado a la variante CPU vía
   `[[tool.uv.index]]` + `[tool.uv.sources]` en `pyproject.toml` para evitar bajar el
   stack CUDA (~2 GB). No lo reviertas.
@@ -73,6 +79,15 @@ src/voice_assistant/
 
 Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tools/`, `tts/`,
 `voice/` (micrófono). Audio en todo el pipeline: PCM int16 mono (el micrófono captura a 16 kHz).
+
+**`tools/` es la excepción al patrón de tres piezas.** No tiene interfaz/config/impl: es
+el catálogo de *fuentes* de herramientas que producen objetos `Tool`. La abstracción
+`Tool` vive en `llm/` (es el contrato que el agente y el `LLMProvider` conocen), no acá.
+Dos fuentes hoy: `datetime_tool.py` (local) y `mcp_tools.py` (servidores MCP vía el SDK
+`mcp`, con `ClientSessionGroup`). El agente recibe todo aplanado en `Sequence[Tool]` y no
+distingue el origen; la separación "tools locales (estáticas) vs servidor MCP (con ciclo
+de vida)" se resuelve en la composición de `_run()`. Para sumar un servidor MCP, agregá
+sus `StdioServerParameters` en `_server_params()`; nada más cambia.
 
 ## Estilo de código
 
@@ -113,6 +128,10 @@ Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tools/`, `tts/`,
 - Agregá o actualizá tests para la lógica no trivial que toques. No testees
   constructores que solo asignan atributos, ni wrappers de una línea sobre la stdlib: el
   test solo repetiría el código.
+- **Tests async**: el agente y las tools son corrutinas. `pytest-asyncio` está en modo
+  `auto` (`asyncio_mode = "auto"` en `pyproject.toml`), así que un test `async def` corre
+  sin marca explícita. Las tools de prueba (el `run` de un `Tool` mockeado) también deben
+  ser `async def`.
 
 ## Gotchas
 
@@ -127,6 +146,21 @@ Paquetes: `wake_word/`, `speech_to_text/`, `llm/`, `agent/`, `tools/`, `tts/`,
   commit; por eso importan los Conventional Commits.
 - Dos instancias `PyAudio` coexisten (micrófono y TTS). No hay conflicto: el uso es
   half-duplex (o escucha, o habla). No las unifiques sin motivo.
+- **Cada servidor MCP necesita su runtime según cómo se lance**, que sale de su
+  `StdioServerParameters` en `_server_params()`. El de filesystem usa `npx` → requiere
+  Node.js; uno en Python usaría `uvx` → requiere `uv` (ya presente); otros, un binario o
+  Docker. Son prerequisitos de entorno, no dependencias del proyecto. Sin
+  `AGENT_ENGINE=tool_calling` el asistente arranca igual, pero no conecta MCP.
+- **El campo del schema en el SDK `mcp` es `tool.input_schema`** (snake_case), NO
+  `inputSchema`. El camelCase solo sirve como alias al construir; leerlo como atributo
+  lanza `AttributeError`.
+- **`ClientSessionGroup` exige nombres de tool únicos entre todos los servidores.** Dos
+  servers con una tool homónima rompen el grupo; por eso `_prefix_name` (el
+  `component_name_hook`) prefija cada tool con el nombre de su server. No lo quites al
+  sumar servidores.
+- **`ClientSessionGroup` loguea `WARNING: Could not fetch prompts/resources: Method not
+  found`** al conectar un servidor que solo expone tools (como el de filesystem). Es ruido
+  esperado del SDK, no un error. No lo silencies.
 
 ## Troubleshooting
 

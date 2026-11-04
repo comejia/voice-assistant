@@ -29,8 +29,9 @@ flowchart TB
 4. 📝 **Speech-to-Text** — transcribe el audio a texto.
 5. 🤖 **LLM / Agente** — interpreta el pedido y genera la respuesta.
 6. 🔧 **Herramientas / MCP** — en modo `tool_calling`, el agente puede ejecutar
-   herramientas locales cuando el modelo las necesita. La integración de
-   servidores MCP (correo, clima, etc.) está *pendiente*.
+   herramientas locales y las que expongan servidores **MCP** (Model Context
+   Protocol) cuando el modelo las necesita. Incluye un servidor MCP de filesystem
+   (acceso a archivos acotado a un directorio).
 7. 🔊 **Text-to-Speech** — convierte la respuesta en voz.
 
 ## 📋 Requisitos
@@ -38,6 +39,8 @@ flowchart TB
 - 🐍 Python 3.11 — **requerido**. `openwakeword` no es compatible con
   versiones superiores (3.12+).
 - 📦 [uv](https://docs.astral.sh/uv/) para gestión de dependencias
+- 🟢 [Node.js](https://nodejs.org/) — lo requieren los servidores MCP que se lanzan con
+  `npx`, como el de filesystem. Si no activás `tool_calling`, no hace falta.
 
 ## 📦 Instalación
 
@@ -154,8 +157,21 @@ mismo código sirve tanto para OpenAI (cloud) como para un modelo local vía
 
 ### 🔧 Herramientas / MCP
 
-Con `AGENT_ENGINE=tool_calling`, el agente puede ejecutar herramientas locales
-cuando el modelo las pide. La conexión a servidores **MCP** está *pendiente*.
+Con `AGENT_ENGINE=tool_calling`, el agente ejecuta herramientas cuando el modelo
+las pide: las **locales** del proyecto (p. ej. fecha y hora) y las que exponga un
+servidor **[MCP](https://modelcontextprotocol.io/)**. Entre los servidores MCP
+incluidos está el de **filesystem**, que da acceso a archivos (leer, escribir, listar,
+buscar, ...) acotado a un único directorio: la frontera de seguridad del servidor,
+el modelo no puede salir de ahí.
+
+El servidor de filesystem se lanza con `npx`, así que requiere
+[Node.js](https://nodejs.org/) instalado. Si `MCP_FILESYSTEM_DIR` queda vacío, se usa una
+sandbox dedicada bajo el home (`~/.voice-assistant/workspace`), que se crea sola; apuntalo
+a una carpeta propia para exponerla al asistente.
+
+| Variable             | Descripción                                                        | Valor por defecto |
+|----------------------|--------------------------------------------------------------------|-------------------|
+| `MCP_FILESYSTEM_DIR` | Directorio que el servidor MCP de filesystem puede leer/escribir. Vacío = sandbox `~/.voice-assistant/workspace` | *(vacío)* |
 
 ### 🔊 Text-to-Speech
 
