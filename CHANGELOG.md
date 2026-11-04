@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.8.0 (2026-11-04)
+
+### Documentation
+
+- Documentar la integración de MCP
+  ([`8e8a3fa`](https://github.com/comejia/voice-assistant/commit/8e8a3faf32bdd518636088b4d6765efdf0d00161))
+
+### Features
+
+- **tools**: Integrar servidores MCP vía ClientSessionGroup
+  ([`101618e`](https://github.com/comejia/voice-assistant/commit/101618e2a57132f83478f07f39439624846819cb))
+
+
 ## v0.7.0 (2026-10-27)
 
 ### Features
