@@ -37,7 +37,7 @@ class ToolCallingAgent(Agent):
         self._system = Message(role=Role.SYSTEM, content=config.system_prompt)
         self._history: list[Message] = []
 
-    def run(self, text: str) -> str:
+    async def run(self, text: str) -> str:
         """Resuelve un pedido, ejecutando las herramientas que el modelo pida.
 
         Repite consulta-al-modelo y ejecución de herramientas hasta que el modelo
@@ -72,7 +72,7 @@ class ToolCallingAgent(Agent):
                 self._history.append(
                     Message(
                         role=Role.TOOL,
-                        content=self._execute(call),
+                        content=await self._execute(call),
                         tool_call_id=call.id,
                         name=call.name,
                     )
@@ -85,7 +85,7 @@ class ToolCallingAgent(Agent):
 
         return content
 
-    def _execute(self, call: ToolCall) -> str:
+    async def _execute(self, call: ToolCall) -> str:
         """Ejecuta la herramienta pedida y devuelve su resultado como texto.
 
         Si la herramienta no existe o lanza una excepción, el error se devuelve como
@@ -105,7 +105,7 @@ class ToolCallingAgent(Agent):
 
         logger.info("Ejecutando herramienta %s(%s)", call.name, call.arguments)
         try:
-            return tool.run(**call.arguments)
+            return await tool.run(**call.arguments)
         except Exception as error:  # noqa: BLE001 - el resultado va al modelo, no se propaga.
             logger.warning("La herramienta %s falló: %s", call.name, error)
             return f"Error al ejecutar '{call.name}': {error}"

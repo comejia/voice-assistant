@@ -27,7 +27,7 @@ def make_tool(name: str = "mi_tool", result: str = "resultado") -> tuple[Tool, l
     """Crea una tool que registra con qué argumentos la llamaron."""
     invocaciones: list[dict] = []
 
-    def run(**kwargs: object) -> str:
+    async def run(**kwargs: object) -> str:
         invocaciones.append(kwargs)
         return result
 
@@ -40,7 +40,7 @@ def make_tool(name: str = "mi_tool", result: str = "resultado") -> tuple[Tool, l
     return tool, invocaciones
 
 
-def test_run_ejecuta_la_tool_y_reinyecta_el_resultado():
+async def test_run_ejecuta_la_tool_y_reinyecta_el_resultado():
     llm = ScriptedLLM(
         [
             LLMResponse(tool_calls=(ToolCall(id="c1", name="mi_tool", arguments={}),)),
@@ -50,7 +50,7 @@ def test_run_ejecuta_la_tool_y_reinyecta_el_resultado():
     tool, invocaciones = make_tool(result="10:00")
     agent = ToolCallingAgent(llm, [tool], AgentConfig(system_prompt="sos deby"))
 
-    assert agent.run("qué hora es") == "son las diez"
+    assert await agent.run("qué hora es") == "son las diez"
     assert invocaciones == [{}]  # la tool se ejecutó una vez, sin argumentos
     # La segunda llamada al modelo incluye el resultado de la tool.
     segunda = llm.calls[1]
@@ -59,7 +59,7 @@ def test_run_ejecuta_la_tool_y_reinyecta_el_resultado():
     )
 
 
-def test_run_informa_al_modelo_si_la_tool_no_existe():
+async def test_run_informa_al_modelo_si_la_tool_no_existe():
     llm = ScriptedLLM(
         [
             LLMResponse(tool_calls=(ToolCall(id="c1", name="desconocida", arguments={}),)),
@@ -69,14 +69,14 @@ def test_run_informa_al_modelo_si_la_tool_no_existe():
     tool, invocaciones = make_tool()
     agent = ToolCallingAgent(llm, [tool], AgentConfig(system_prompt="sos deby"))
 
-    assert agent.run("algo") == "no pude"
+    assert await agent.run("algo") == "no pude"
     assert invocaciones == []  # la tool real nunca se ejecutó
     # El resultado reinyectado nombra la tool inexistente para que el modelo reaccione.
     assert "desconocida" in llm.calls[1][-1].content
 
 
-def test_run_informa_al_modelo_si_la_tool_falla():
-    def run_que_falla(**kwargs: object) -> str:
+async def test_run_informa_al_modelo_si_la_tool_falla():
+    async def run_que_falla(**kwargs: object) -> str:
         raise ValueError("boom")
 
     tool = Tool(
@@ -93,12 +93,12 @@ def test_run_informa_al_modelo_si_la_tool_falla():
     )
     agent = ToolCallingAgent(llm, [tool], AgentConfig(system_prompt="sos deby"))
 
-    assert agent.run("usá la tool") == "hubo un error"
+    assert await agent.run("usá la tool") == "hubo un error"
     # El error de la tool se reinyecta como texto, no se propaga como excepción.
     assert "boom" in llm.calls[1][-1].content
 
 
-def test_run_corta_al_alcanzar_el_tope_de_vueltas():
+async def test_run_corta_al_alcanzar_el_tope_de_vueltas():
     # El modelo pide tools indefinidamente: el loop debe cortar al tope sin colgarse.
     # Se fija el tope en 3 para no depender del valor real de producción.
     pide_tool = LLMResponse(tool_calls=(ToolCall(id="c1", name="mi_tool", arguments={}),))
@@ -107,5 +107,5 @@ def test_run_corta_al_alcanzar_el_tope_de_vueltas():
     agent = ToolCallingAgent(llm, [tool], AgentConfig(system_prompt="sos deby"))
 
     with patch(f"{_AGENT}._MAX_ITERATIONS", 3):
-        assert agent.run("loop") == ""  # sin texto final, devuelve vacío
+        assert await agent.run("loop") == ""  # sin texto final, devuelve vacío
     assert len(llm.calls) == 3  # no supera el tope de iteraciones

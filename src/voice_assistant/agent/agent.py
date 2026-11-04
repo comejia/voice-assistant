@@ -9,7 +9,7 @@ class Agent(ABC):
     """
 
     @abstractmethod
-    def run(self, text: str) -> str:
+    async def run(self, text: str) -> str:
         """Resuelve un pedido del usuario y devuelve la respuesta a reproducir."""
         ...
 

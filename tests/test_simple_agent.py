@@ -25,16 +25,16 @@ def make_agent(keep_history: bool = True, reply: str = "ok") -> tuple[SimpleAgen
     return agent, llm
 
 
-def test_run_devuelve_la_respuesta_del_modelo():
+async def test_run_devuelve_la_respuesta_del_modelo():
     agent, _ = make_agent(reply="hola, soy deby")
 
-    assert agent.run("hola") == "hola, soy deby"
+    assert await agent.run("hola") == "hola, soy deby"
 
 
-def test_run_antepone_el_system_prompt_y_el_pedido():
+async def test_run_antepone_el_system_prompt_y_el_pedido():
     agent, llm = make_agent()
 
-    agent.run("prende la luz")
+    await agent.run("prende la luz")
 
     assert llm.last_messages == [
         Message(role=Role.SYSTEM, content="sos deby"),
@@ -42,11 +42,11 @@ def test_run_antepone_el_system_prompt_y_el_pedido():
     ]
 
 
-def test_run_acumula_el_historial_entre_turnos():
+async def test_run_acumula_el_historial_entre_turnos():
     agent, llm = make_agent(reply="listo")
 
-    agent.run("prende la luz")
-    agent.run("y apagala")
+    await agent.run("prende la luz")
+    await agent.run("y apagala")
 
     assert llm.last_messages == [
         Message(role=Role.SYSTEM, content="sos deby"),
@@ -56,11 +56,11 @@ def test_run_acumula_el_historial_entre_turnos():
     ]
 
 
-def test_run_sin_memoria_no_recuerda_turnos_previos():
+async def test_run_sin_memoria_no_recuerda_turnos_previos():
     agent, llm = make_agent(keep_history=False)
 
-    agent.run("prende la luz")
-    agent.run("y apagala")
+    await agent.run("prende la luz")
+    await agent.run("y apagala")
 
     assert llm.last_messages == [
         Message(role=Role.SYSTEM, content="sos deby"),
@@ -68,12 +68,12 @@ def test_run_sin_memoria_no_recuerda_turnos_previos():
     ]
 
 
-def test_reset_descarta_el_historial_pero_conserva_el_system_prompt():
+async def test_reset_descarta_el_historial_pero_conserva_el_system_prompt():
     agent, llm = make_agent()
 
-    agent.run("prende la luz")
+    await agent.run("prende la luz")
     agent.reset()
-    agent.run("hola")
+    await agent.run("hola")
 
     assert llm.last_messages == [
         Message(role=Role.SYSTEM, content="sos deby"),

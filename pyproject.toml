@@ -10,6 +10,7 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
     "faster-whisper>=1.0.0",
     "heed-wakeword>=0.1.4",
+    "mcp>=2.3.0",
     "numpy<2",
     "openai>=3.37.0",
     "openwakeword>=0.6.0",
@@ -44,6 +45,7 @@ dev = [
     # está pineado a numpy<2 (restricción de openwakeword). Piper (tts) ya
     # cubre la síntesis multi-voz.
     "heed-wakeword[mic,tts,export]>=0.1.4",
+    "pytest-asyncio>=1.4.1.post1",
 ]
 
 # Usar la variante CPU de PyTorch: heed-wakeword depende de torch, pero la
@@ -65,6 +67,8 @@ markers = [
 # Por defecto se excluyen las pruebas de integración.
 # Para ejecutarlas: pytest -m integration
 addopts = "-m 'not integration'"
+# Los tests async (agente y tools, ahora corrutinas) no necesitan marca explícita.
+asyncio_mode = "auto"
 
 [tool.semantic_release]
 # La versión vive únicamente en pyproject.toml.

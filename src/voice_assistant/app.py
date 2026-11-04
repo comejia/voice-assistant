@@ -1,17 +1,19 @@
+import asyncio
 import logging
 import os
+from collections.abc import Sequence
 
 import pyaudio
 from dotenv import load_dotenv
 
 from voice_assistant.agent import Agent, AgentConfig, SimpleAgent, ToolCallingAgent
-from voice_assistant.llm import LLMConfig, LLMProvider, OpenAIProvider
+from voice_assistant.llm import LLMConfig, LLMProvider, OpenAIProvider, Tool
 from voice_assistant.speech_to_text import (
     FasterWhisperSTT,
     SpeechToText,
     SpeechToTextConfig,
 )
-from voice_assistant.tools import local_tools
+from voice_assistant.tools import local_tools, mcp_session_group, mcp_tools
 from voice_assistant.tts import PiperTTS, TextToSpeech, TextToSpeechConfig
 from voice_assistant.voice import AudioConfig, PyAudioMicrophone
 from voice_assistant.wake_word import (
@@ -99,12 +101,16 @@ def _build_llm() -> LLMProvider:
     return OpenAIProvider(config=config)
 
 
-def _build_agent(llm: LLMProvider) -> Agent:
+def _build_agent(llm: LLMProvider, tools: Sequence[Tool]) -> Agent:
     """Instancia el agente conversacional sobre un proveedor LLM.
 
     La configuración se toma de las variables de entorno AGENT_*. ``AGENT_ENGINE``
     elige la estrategia: "simple" (una sola llamada al modelo, default) o "tool_calling"
-    (ejecuta herramientas locales cuando el modelo las pide).
+    (ejecuta herramientas locales y de MCP cuando el modelo las pide).
+
+    Args:
+        llm: Proveedor del modelo de lenguaje.
+        tools: Herramientas ya resueltas (locales + MCP) disponibles para el agente.
     """
     system_prompt = os.getenv("AGENT_SYSTEM_PROMPT")
     keep_history = os.getenv("AGENT_KEEP_HISTORY", "true").lower() == "true"
@@ -118,7 +124,7 @@ def _build_agent(llm: LLMProvider) -> Agent:
     engine = os.getenv("AGENT_ENGINE", "simple").lower()
     if engine == "tool_calling":
         logger.debug("Agente: tool_calling, keep_history=%s", config.keep_history)
-        return ToolCallingAgent(llm=llm, tools=local_tools(), config=config)
+        return ToolCallingAgent(llm=llm, tools=tools, config=config)
 
     logger.debug("Agente: simple, keep_history=%s", config.keep_history)
     return SimpleAgent(llm=llm, config=config)
@@ -138,7 +144,7 @@ def _build_text_to_speech() -> TextToSpeech:
     return PiperTTS(config=config)
 
 
-def run() -> None:
+async def _run() -> None:
     audio_config = AudioConfig(
         sample_rate=16_000, channels=1, format=pyaudio.paInt16, chunk_size=1280
     )
@@ -147,7 +153,6 @@ def run() -> None:
     wake_word = _build_wake_word()
     speech_to_text = _build_speech_to_text()
     llm = _build_llm()
-    agent = _build_agent(llm)
     text_to_speech = _build_text_to_speech()
 
     # Tras la wake word se graba una ventana fija de audio con el comando. Como
@@ -155,44 +160,55 @@ def run() -> None:
     command_seconds = float(os.getenv("STT_COMMAND_SECONDS", "5"))
     chunks_to_capture = int(command_seconds * audio_config.sample_rate / audio_config.chunk_size)
 
-    try:
-        microphone.start()
+    # El grupo MCP mantiene vivas las conexiones mientras dura el loop. Las herramientas
+    # locales (estáticas) y las de MCP (con ciclo de vida) se combinan en una sola lista.
+    async with mcp_session_group() as group:
+        tools: list[Tool] = [*local_tools(), *mcp_tools(group)]
+        agent = _build_agent(llm, tools)
 
-        logger.info("Esperando wake word...")
+        try:
+            microphone.start()
 
-        while True:
-            audio = microphone.read()
-            logger.debug("Chunk recibido: %d bytes", len(audio))
+            logger.info("Esperando wake word...")
 
-            if wake_word.detect(audio):
-                logger.info("Wake word detectada!")
+            while True:
+                audio = microphone.read()
+                logger.debug("Chunk recibido: %d bytes", len(audio))
 
-                logger.info("Grabando comando (%.1f s)...", command_seconds)
-                frames = [microphone.read() for _ in range(chunks_to_capture)]
-                command_audio = b"".join(frames)
+                if wake_word.detect(audio):
+                    logger.info("Wake word detectada!")
 
-                logger.info("Transcribiendo...")
-                text = speech_to_text.transcribe(command_audio)
-                logger.info("Comando: %s", text)
+                    logger.info("Grabando comando (%.1f s)...", command_seconds)
+                    frames = [microphone.read() for _ in range(chunks_to_capture)]
+                    command_audio = b"".join(frames)
 
-                if text:
-                    logger.info("Consultando al agente...")
-                    response = agent.run(text)
-                    logger.info("Respuesta: %s", response)
-                    text_to_speech.say(response)
-                else:
-                    logger.info("No se detectó comando, se ignora.")
+                    logger.info("Transcribiendo...")
+                    text = speech_to_text.transcribe(command_audio)
+                    logger.info("Comando: %s", text)
 
-                wake_word.reset()
-                logger.info("Esperando wake word...")
+                    if text:
+                        logger.info("Consultando al agente...")
+                        response = await agent.run(text)
+                        logger.info("Respuesta: %s", response)
+                        text_to_speech.say(response)
+                    else:
+                        logger.info("No se detectó comando, se ignora.")
 
-    except KeyboardInterrupt:
-        pass
+                    wake_word.reset()
+                    logger.info("Esperando wake word...")
 
-    finally:
-        microphone.close()
-        logger.info("Micrófono cerrado")
-        text_to_speech.close()
+        except KeyboardInterrupt:
+            pass
+
+        finally:
+            microphone.close()
+            logger.info("Micrófono cerrado")
+            text_to_speech.close()
+
+
+def run() -> None:
+    # Único puente sync→async, en la raíz: el loop principal y el agente ya son async.
+    asyncio.run(_run())
 
 
 def main() -> None:

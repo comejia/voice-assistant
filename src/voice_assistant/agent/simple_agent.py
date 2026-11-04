@@ -22,7 +22,7 @@ class SimpleAgent(Agent):
         self._system = Message(role=Role.SYSTEM, content=config.system_prompt)
         self._history: list[Message] = []
 
-    def run(self, text: str) -> str:
+    async def run(self, text: str) -> str:
         self._history.append(Message(role=Role.USER, content=text))
 
         response = self._llm.chat([self._system, *self._history])

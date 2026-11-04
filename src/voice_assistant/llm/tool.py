@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,10 +29,11 @@ class Tool:
         description: Qué hace, en lenguaje natural; el modelo decide cuándo usarla.
         parameters: Esquema JSON Schema de los argumentos que acepta.
         run: Función que recibe los argumentos parseados y devuelve el resultado como
-            texto (lo que se reinyecta al modelo).
+            texto (lo que se reinyecta al modelo). Es una corrutina: tanto las
+            herramientas locales como las de MCP se ejecutan con ``await`` en el agente.
     """
 
     name: str
     description: str
     parameters: dict[str, Any]
-    run: Callable[..., str]
+    run: Callable[..., Awaitable[str]]
