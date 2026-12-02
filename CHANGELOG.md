@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.8.1 (2026-12-02)
+
+### Bug Fixes
+
+- Cerrar el asistente sin traceback con ctrl+c
+  ([`d754d60`](https://github.com/comejia/voice-assistant/commit/d754d6015bd64f0d191ea53f737937af9bd8694f))
+
+### Chores
+
+- Eliminar openwakeword y usar python 3.13
+  ([`402fbad`](https://github.com/comejia/voice-assistant/commit/402fbad6d9fb88a4a9703c2887357b4139b05635))
+
+
 ## v0.8.0 (2026-11-04)
 
 ### Documentation
