@@ -153,6 +153,9 @@ async def _run() -> None:
             logger.info("Esperando wake word...")
 
             while True:
+                # El loop es síncrono: sin este punto de suspensión, la cancelación que pide
+                # asyncio ante el primer Ctrl+C nunca llegaría a la tarea.
+                await asyncio.sleep(0)
                 audio = microphone.read()
                 logger.debug("Chunk recibido: %d bytes", len(audio))
 
@@ -189,7 +192,12 @@ async def _run() -> None:
 
 def run() -> None:
     # Único puente sync→async, en la raíz: el loop principal y el agente ya son async.
-    asyncio.run(_run())
+    # Con Ctrl+C, asyncio.run cancela la tarea y al terminar re-lanza KeyboardInterrupt (3.11+);
+    # la limpieza (micrófono, MCP) ya ocurrió, así que acá solo se evita el traceback.
+    try:
+        asyncio.run(_run())
+    except KeyboardInterrupt:
+        logger.info("Asistente detenido")
 
 
 def main() -> None:
