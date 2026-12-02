@@ -36,8 +36,7 @@ flowchart TB
 
 ## 📋 Requisitos
 
-- 🐍 Python 3.11 — **requerido**. `openwakeword` no es compatible con
-  versiones superiores (3.12+).
+- 🐍 Python 3.13 o superior
 - 📦 [uv](https://docs.astral.sh/uv/) para gestión de dependencias
 - 🟢 [Node.js](https://nodejs.org/) — lo requieren los servidores MCP que se lanzan con
   `npx`, como el de filesystem. Si no activás `tool_calling`, no hace falta.
@@ -86,28 +85,8 @@ deberían cambiarse.
 
 ### 🔑 Wake word
 
-El asistente soporta dos motores de wake word, seleccionables con
-`WAKE_WORD_ENGINE`:
-
-- `openwakeword` (default): modelos preentrenados (`alexa`, `hey_jarvis`, ...)
-  o `.tflite` custom.
-- `heed`: modelo custom entrenado con heed (ver
-  [`docs/wake-word-training.md`](docs/wake-word-training.md)).
-
-| Variable           | Descripción                                 | Valor por defecto |
-|--------------------|---------------------------------------------|-------------------|
-| `WAKE_WORD_ENGINE` | Motor de detección: `openwakeword` o `heed` | `openwakeword`    |
-
-**Opciones del motor `openwakeword`:**
-
-| Variable              | Descripción                                                     | Valor por defecto |
-|-----------------------|-----------------------------------------------------------------|-------------------|
-| `WAKE_WORD_MODEL`     | Nombre preentrenado (`alexa`, `hey_jarvis`, ...) o ruta a un `.tflite` custom | `alexa` |
-| `WAKE_WORD_NAME`      | Nombre de la wake word (key del modelo)                         | `alexa`           |
-| `WAKE_WORD_INFERENCE_FRAMEWORK` | Framework del modelo: `tflite` u `onnx`               | `tflite`          |
-| `WAKE_WORD_THRESHOLD` | Umbral de confianza (`0.0`–`1.0`). Más alto = menos falsos positivos | `0.5`        |
-
-**Opciones del motor `heed`:**
+El asistente detecta la wake word con [heed](https://pypi.org/project/heed-wakeword/),
+usando un modelo custom (ver [`docs/wake-word-training.md`](docs/wake-word-training.md)).
 
 | Variable              | Descripción                                                     | Valor por defecto |
 |-----------------------|-----------------------------------------------------------------|-------------------|

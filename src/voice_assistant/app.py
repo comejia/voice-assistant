@@ -18,7 +18,6 @@ from voice_assistant.tts import PiperTTS, TextToSpeech, TextToSpeechConfig
 from voice_assistant.voice import AudioConfig, PyAudioMicrophone
 from voice_assistant.wake_word import (
     HeedWakeWord,
-    OpenWakeWord,
     WakeWord,
     WakeWordConfig,
 )
@@ -27,38 +26,20 @@ logger = logging.getLogger(__name__)
 
 
 def _build_wake_word() -> WakeWord:
-    """Instancia el detector de wake word según WAKE_WORD_ENGINE.
+    """Instancia el detector de wake word (heed).
 
-    Soporta "openwakeword" (default) y "heed". La configuración de cada motor
-    se toma de las variables de entorno WAKE_WORD_*.
+    La configuración se toma de las variables de entorno WAKE_WORD_*.
     """
-    engine = os.getenv("WAKE_WORD_ENGINE", "openwakeword").lower()
-
-    if engine == "heed":
-        threshold = os.getenv("WAKE_WORD_THRESHOLD")
-        config = WakeWordConfig(
-            model=os.getenv("WAKE_WORD_MODEL", "models/wake.onnx"),
-            metadata_path=os.getenv("WAKE_WORD_METADATA", "models/wake.json"),
-            # Opcionales: si no se indican, mandan los valores del wake.json.
-            wake_word=os.getenv("WAKE_WORD_NAME", ""),
-            threshold=float(threshold) if threshold else None,
-        )
-        logger.debug("Motor de wake word: heed (%s)", config.model)
-        return HeedWakeWord(wake_word_config=config)
-
-    # Motor por defecto: openwakeword.
-    from openwakeword import utils
-
-    utils.download_models()
     threshold = os.getenv("WAKE_WORD_THRESHOLD")
-    wake_word_config = WakeWordConfig(
-        model=os.getenv("WAKE_WORD_MODEL", "alexa"),
-        wake_word=os.getenv("WAKE_WORD_NAME", "alexa"),
-        inference_framework=os.getenv("WAKE_WORD_INFERENCE_FRAMEWORK", "tflite"),
+    config = WakeWordConfig(
+        model=os.getenv("WAKE_WORD_MODEL", "models/wake.onnx"),
+        metadata_path=os.getenv("WAKE_WORD_METADATA", "models/wake.json"),
+        # Opcionales: si no se indican, mandan los valores del wake.json.
+        wake_word=os.getenv("WAKE_WORD_NAME", ""),
         threshold=float(threshold) if threshold else None,
     )
-    logger.debug("Motor de wake word: openwakeword (%s)", wake_word_config.model)
-    return OpenWakeWord(wake_word_config=wake_word_config)
+    logger.debug("Motor de wake word: heed (%s)", config.model)
+    return HeedWakeWord(wake_word_config=config)
 
 
 def _build_speech_to_text() -> SpeechToText:

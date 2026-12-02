@@ -41,11 +41,8 @@ corre `pre-commit` (ruff + pyright + `uv-export` de `requirements.txt`).
 
 ## Restricciones que no se negocian
 
-- **Python 3.11 exclusivamente** (`>=3.11,<3.12`). `openwakeword` no soporta 3.12+. No
-  subas el pin.
-- **`numpy<2`**: restricción de `openwakeword`. Antes de agregar una dependencia,
-  verificá que no exija `numpy>=2` (ya descartó a `kokoro-onnx` por esto; `mcp==2.3.0`
-  sí convive, deja `numpy` en 1.26.4).
+- **Python 3.13+** (`>=3.13`). Antes de agregar una dependencia, verificá que tenga wheels
+  para la versión del proyecto.
 - **PyTorch solo CPU**: `torch` está forzado a la variante CPU vía
   `[[tool.uv.index]]` + `[tool.uv.sources]` en `pyproject.toml` para evitar bajar el
   stack CUDA (~2 GB). No lo reviertas.

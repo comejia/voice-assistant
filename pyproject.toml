@@ -6,46 +6,43 @@ readme = "README.md"
 authors = [
     { name = "comejia", email = "cemejia555@gmail.com" }
 ]
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.13"
 dependencies = [
-    "faster-whisper>=1.0.0",
+    "faster-whisper>=1.2.1",
     "heed-wakeword>=0.1.4",
     "mcp>=2.3.0",
-    "numpy<2",
-    "openai>=3.37.0",
-    "openwakeword>=0.6.0",
+    "numpy>=2.5.5",
+    "openai>=3.62.2",
     "piper-tts>=1.8.0",
     "pyaudio>=0.2.14",
     "python-dotenv>=1.2.4",
     # Declarado explícitamente (aunque lo arrastra heed-wakeword) para forzar
     # la variante CPU vía [tool.uv.sources]. Sin esto, uv ignora el source por
     # ser torch una dependencia transitiva y baja la variante CUDA de PyPI.
-    "torch>=2.14.1",
+    "torch>=2.15.0",
 ]
 
 [project.scripts]
 voice-assistant = "voice_assistant:main"
 
 [build-system]
-requires = ["uv_build>=0.12.3,<0.13.0"]
+requires = ["uv_build>=0.13.4,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "pre-commit>=4.6.2",
+    "pre-commit>=4.7.0",
     "pyright>=1.1.414",
-    "pytest>=9.1.1",
-    "ruff>=0.16.10",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
     # Extras de heed-wakeword SOLO para entrenar/exportar el modelo custom
     # (no se usan al ejecutar el asistente). Sin 'ui' a propósito.
     #   mic    -> grabar clips con el micrófono (record)
     #   tts    -> síntesis Piper multi-voz (--tts-pos)
     #   export -> exportar a ONNX/TFLite
-    # Nota: 'kokoro' se omite porque kokoro-onnx exige numpy>=2 y el proyecto
-    # está pineado a numpy<2 (restricción de openwakeword). Piper (tts) ya
-    # cubre la síntesis multi-voz.
-    "heed-wakeword[mic,tts,export]>=0.1.4",
-    "pytest-asyncio>=1.4.1.post1",
+    # Nota: 'kokoro' se omite a propósito: Piper (tts) ya cubre la síntesis multi-voz.
+    "heed-wakeword[export,mic,tts]>=0.1.4",
+    "pytest-asyncio>=1.5.0",
 ]
 
 # Usar la variante CPU de PyTorch: heed-wakeword depende de torch, pero la
@@ -69,6 +66,7 @@ markers = [
 addopts = "-m 'not integration'"
 # Los tests async (agente y tools, ahora corrutinas) no necesitan marca explícita.
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.semantic_release]
 # La versión vive únicamente en pyproject.toml.

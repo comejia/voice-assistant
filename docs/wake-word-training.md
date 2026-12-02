@@ -17,8 +17,7 @@ uv sync                 # instala el grupo dev con heed[mic,tts,export]
 uv run heed doctor      # verifica torch (CPU), sounddevice, piper, onnx
 ```
 
-No se instala `ui` (studio web) ni `kokoro` (este último exige `numpy>=2`, que
-choca con la restricción `numpy<2` de openwakeword).
+No se instala `ui` (studio web) ni `kokoro` (Piper ya cubre la síntesis multi-voz).
 
 ## 🎙️ Flujo de entrenamiento
 
